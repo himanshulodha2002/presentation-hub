@@ -67,6 +67,15 @@ export const recoverProject = async (projectId: string) => {
     if (checkUser.status !== 200 || !checkUser.user) {
       return { status: 403, error: "User Not Authenticated" };
     }
+    const existingProject = await client.project.findFirst({
+      where: {
+        id: projectId,
+        userId: checkUser.user.id,
+      },
+    });
+    if (!existingProject) {
+      return { status: 404, error: "Project not found" };
+    }
     const updatedProject = await client.project.update({
       where: {
         id: projectId,
@@ -90,6 +99,15 @@ export const deleteProject = async (projectId: string) => {
     const checkUser = await onAuthenticateUser();
     if (checkUser.status !== 200 || !checkUser.user) {
       return { status: 403, error: "User Not Authenticated" };
+    }
+    const existingProject = await client.project.findFirst({
+      where: {
+        id: projectId,
+        userId: checkUser.user.id,
+      },
+    });
+    if (!existingProject) {
+      return { status: 404, error: "Project not found" };
     }
     const updatedProject = await client.project.update({
       where: {
@@ -143,10 +161,17 @@ export const getProjectById = async (projectId: string) => {
   try {
     const checkUser = await onAuthenticateUser();
     if (checkUser.status !== 200 || !checkUser.user) {
-      return { staus: 403, error: "User not authenticated" };
+      return { status: 403, error: "User not authenticated" };
     }
     const project = await client.project.findFirst({
-      where: { id: projectId },
+      where: {
+        id: projectId,
+        isDeleted: false,
+        OR: [
+          { userId: checkUser.user.id },
+          { Purchasers: { some: { id: checkUser.user.id } } },
+        ],
+      },
     });
 
     if (!project) {
@@ -162,7 +187,7 @@ export const getProjectById = async (projectId: string) => {
 export const getSharedProjectById = async (projectId: string) => {
   try {
     const project = await client.project.findFirst({
-      where: { id: projectId },
+      where: { id: projectId, isDeleted: false },
     });
 
     if (!project) {
@@ -181,6 +206,23 @@ export const updateSlides = async (projectId: string, slides: JsonValue) => {
       return { status: 400, error: "Project ID and slides are required" };
     }
 
+    const checkUser = await onAuthenticateUser();
+    if (checkUser.status !== 200 || !checkUser.user) {
+      return { status: 403, error: "User not authenticated" };
+    }
+
+    const existingProject = await client.project.findFirst({
+      where: {
+        id: projectId,
+        userId: checkUser.user.id,
+        isDeleted: false,
+      },
+    });
+
+    if (!existingProject) {
+      return { status: 404, error: "Project not found" };
+    }
+
     const updatedProject = await client.project.update({
       where: {
         id: projectId,
@@ -190,7 +232,7 @@ export const updateSlides = async (projectId: string, slides: JsonValue) => {
       },
     });
 
-    if (!updateSlides) {
+    if (!updatedProject) {
       return { status: 500, error: "Failed to update slides" };
     }
     return { status: 200, data: updatedProject };
@@ -203,7 +245,24 @@ export const updateSlides = async (projectId: string, slides: JsonValue) => {
 export const updateTheme = async (projectId: string, theme: string) => {
   try {
     if (!projectId || !theme) {
-      return { status: 400, error: "Project ID and slides are required." };
+      return { status: 400, error: "Project ID and theme are required." };
+    }
+
+    const checkUser = await onAuthenticateUser();
+    if (checkUser.status !== 200 || !checkUser.user) {
+      return { status: 403, error: "User not authenticated" };
+    }
+
+    const existingProject = await client.project.findFirst({
+      where: {
+        id: projectId,
+        userId: checkUser.user.id,
+        isDeleted: false,
+      },
+    });
+
+    if (!existingProject) {
+      return { status: 404, error: "Project not found" };
     }
 
     const updatedProject = await client.project.update({
@@ -215,7 +274,7 @@ export const updateTheme = async (projectId: string, theme: string) => {
       },
     });
     if (!updatedProject) {
-      return { status: 500, error: "Failed to update slides" };
+      return { status: 500, error: "Failed to update theme" };
     }
 
     return { status: 200, data: updatedProject };
@@ -232,7 +291,7 @@ export const deleteAllProjects = async (projectIds: string[]) => {
     }
     const checkUser = await onAuthenticateUser();
     if (checkUser.status !== 200 || !checkUser.user) {
-      return { staus: 403, error: "User not authenticated" };
+      return { status: 403, error: "User not authenticated" };
     }
     const userId = checkUser.user.id;
 
@@ -269,7 +328,7 @@ export const getDeletedProjects = async () => {
   try {
     const checkUser = await onAuthenticateUser();
     if (checkUser.status !== 200 || !checkUser.user) {
-      return { staus: 403, error: "User not authenticated" };
+      return { status: 403, error: "User not authenticated" };
     }
 
     const projects = await client.project.findMany({

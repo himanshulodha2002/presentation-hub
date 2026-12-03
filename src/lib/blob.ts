@@ -12,6 +12,7 @@
 
 import { del, list, put } from '@vercel/blob';
 import { v4 as uuidv4 } from 'uuid';
+import { fetchExternalImageSafely } from './server-security';
 
 export interface UploadResult {
   url: string;
@@ -100,21 +101,18 @@ export async function uploadImageFromUrl(
   filename?: string
 ): Promise<UploadResult | UploadError> {
   try {
-    // Fetch the image
-    const response = await fetch(imageUrl);
-    
-    if (!response.ok) {
+    // Fetch the image safely (HTTPS only, SSRF & redirect protection, size limits)
+    const fetchResult = await fetchExternalImageSafely(imageUrl, MAX_FILE_SIZE);
+
+    if (!fetchResult.ok) {
       return {
         error: 'Failed to fetch image',
-        details: `HTTP ${response.status}: ${response.statusText}`,
+        details: fetchResult.error,
       };
     }
 
-    // Get the blob
-    const blob = await response.blob();
-
     // Upload using the existing function
-    return uploadImageToBlob(blob, filename);
+    return uploadImageToBlob(fetchResult.blob, filename);
   } catch (error) {
     console.error('Error fetching image from URL:', error);
     return {

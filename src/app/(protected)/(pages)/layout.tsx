@@ -1,5 +1,6 @@
 import { getRecentProjects } from "@/actions/project";
 import { onAuthenticateUser } from "@/actions/user";
+import { sanitizeUserForClient } from "@/lib/server-security";
 import AppSidebar from "@/components/global/app-sidebar";
 import UpperInfoBar from "@/components/global/upper-info-bar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -18,15 +19,16 @@ const Layout = async ({ children }: Props) => {
     if (!checkUser.user) {
         redirect("/sign-in");
     }
+    const safeUser = sanitizeUserForClient(checkUser.user);
 
     return (
         <SidebarProvider>
             <AppSidebar
-                user={checkUser.user}
+                user={safeUser}
                 recentProjects={recentProjects.data || []}
             />
             <SidebarInset>
-                <UpperInfoBar user={checkUser.user} />
+                <UpperInfoBar user={safeUser} />
                 <div className="p-4">{children}</div>
             </SidebarInset>
         </SidebarProvider>

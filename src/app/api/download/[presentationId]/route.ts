@@ -1,23 +1,27 @@
 import { getSharedProjectById } from '@/actions/project';
+import { sanitizePresentationId } from '@/lib/server-security';
 import { NextRequest, NextResponse } from 'next/server';
 import PptxGenJS from 'pptxgenjs';
 
 export const dynamic = 'force-dynamic';
 
-console.log('DOWNLOAD API route module loaded');
-
 export async function GET(
   request: NextRequest
 ) {
   try {
-    // Extract the presentationId from URL
+    // Extract and validate presentationId from URL
     const url = new URL(request.url);
     const pathParts = url.pathname.split('/');
-    const presentationId = pathParts[pathParts.length - 1];
-    
-    console.log(`Download API called for presentation: ${presentationId}`);
-    console.log('Request URL:', request.url);
-    
+    const rawPresentationId = pathParts[pathParts.length - 1];
+    const presentationId = sanitizePresentationId(rawPresentationId);
+
+    if (!presentationId) {
+      return NextResponse.json(
+        { error: 'Invalid presentation ID' },
+        { status: 400 }
+      );
+    }
+
     // Get the presentation data
     const res = await getSharedProjectById(presentationId);
     console.log('API response status:', res.status);
@@ -196,22 +200,22 @@ export async function GET(
         headers: {
           'Content-Type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
           'Content-Disposition': `attachment; filename="presentation-${presentationId}.pptx"`,
+          'X-Content-Type-Options': 'nosniff',
         },
       });
     } catch (pptxError) {
       console.error('PPTX generation error:', pptxError);
       
-      // If PPTX generation fails, return a JSON response with the error
+      // If PPTX generation fails, return a JSON response with a safe error
       return NextResponse.json({
         error: 'Failed to generate PPTX',
         message: 'There was an error generating the presentation file.',
-        details: String(pptxError)
       }, { status: 500 });
     }
   } catch (error) {
     console.error('Download error:', error);
     return NextResponse.json(
-      { error: 'Failed to generate PPTX', details: String(error) },
+      { error: 'Failed to generate PPTX' },
       { status: 500 }
     );
   }
@@ -443,8 +447,8 @@ function addImageElement(pptxSlide: any, item: any) {
     imageSrc = item.url;
   }
   
-  if (!imageSrc) {
-    console.log('No valid image source found');
+  if (!imageSrc || !imageSrc.startsWith('https://')) {
+    console.log('No valid HTTPS image source found');
     return;
   }
   

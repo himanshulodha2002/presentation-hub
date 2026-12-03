@@ -15,6 +15,7 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { sanitizeLinkUrl } from "@/lib/sanitize"
 import { useEditor } from "@/contexts/EditorContext"
 import { useSlideStore } from "@/store/useSlideStore"
 import {
@@ -69,7 +70,12 @@ export const FormattingToolbar: React.FC = () => {
 
         const url = prompt("Enter URL (e.g., https://example.com):")
         if (url) {
-            document.execCommand('createLink', false, url)
+            const safeUrl = sanitizeLinkUrl(url)
+            if (!safeUrl) {
+                toast.error("Please enter a valid http(s) or mailto URL")
+                return
+            }
+            document.execCommand('createLink', false, safeUrl)
             toast.success("Link added")
         }
     }

@@ -7,6 +7,7 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { sanitizeSlideHtml, sanitizeUrl } from "@/lib/sanitize"
 import { useSlideStore } from "@/store/useSlideStore"
 import {
     Image,
@@ -30,7 +31,18 @@ export const QuickAccessToolbar: React.FC = () => {
     const handleInsertImage = () => {
         const url = prompt('Enter image URL:')
         if (url) {
-            document.execCommand('insertHTML', false, `<img src="${url}" alt="Inserted image" style="max-width: 100%; height: auto; margin: 10px 0;" />`)
+            const safeUrl = sanitizeUrl(url, { allowHttp: true })
+            if (!safeUrl) {
+                toast.error("Please enter a valid http(s) image URL")
+                return
+            }
+            const img = document.createElement('img')
+            img.src = safeUrl
+            img.alt = 'Inserted image'
+            img.style.maxWidth = '100%'
+            img.style.height = 'auto'
+            img.style.margin = '10px 0'
+            document.execCommand('insertHTML', false, sanitizeSlideHtml(img.outerHTML))
             toast.success("Image inserted")
         }
     }
@@ -42,15 +54,31 @@ export const QuickAccessToolbar: React.FC = () => {
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
         if (file) {
-            if (!file.type.startsWith('image/')) {
-                toast.error("Please select an image file")
+            const allowedRasterTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp']
+            if (!allowedRasterTypes.includes(file.type)) {
+                toast.error("Please select a PNG, JPEG, GIF, or WebP image file")
+                return
+            }
+            if (file.size > 10 * 1024 * 1024) {
+                toast.error("Image must be 10MB or smaller")
                 return
             }
 
             const reader = new FileReader()
             reader.onload = (event) => {
                 const base64 = event.target?.result as string
-                document.execCommand('insertHTML', false, `<img src="${base64}" alt="Uploaded image" style="max-width: 100%; height: auto; margin: 10px 0;" />`)
+                const safeSrc = sanitizeUrl(base64, { allowHttp: false, allowDataImage: true })
+                if (!safeSrc) {
+                    toast.error("Invalid image data")
+                    return
+                }
+                const img = document.createElement('img')
+                img.src = safeSrc
+                img.alt = 'Uploaded image'
+                img.style.maxWidth = '100%'
+                img.style.height = 'auto'
+                img.style.margin = '10px 0'
+                document.execCommand('insertHTML', false, sanitizeSlideHtml(img.outerHTML))
                 toast.success("Image uploaded and inserted")
             }
             reader.readAsDataURL(file)
@@ -94,13 +122,19 @@ export const QuickAccessToolbar: React.FC = () => {
     }
 
     const handleInsertTable = () => {
-        const rows = prompt('Number of rows:', '3')
-        const cols = prompt('Number of columns:', '3')
-        if (rows && cols) {
+        const rowsRaw = prompt('Number of rows (1-20):', '3')
+        const colsRaw = prompt('Number of columns (1-20):', '3')
+        if (rowsRaw && colsRaw) {
+            const rows = parseInt(rowsRaw, 10)
+            const cols = parseInt(colsRaw, 10)
+            if (Number.isNaN(rows) || Number.isNaN(cols) || rows < 1 || rows > 20 || cols < 1 || cols > 20) {
+                toast.error("Rows and columns must be between 1 and 20")
+                return
+            }
             let tableHTML = '<table border="1" style="border-collapse: collapse; width: 100%; margin: 10px 0;"><tbody>'
-            for (let i = 0; i < parseInt(rows); i++) {
+            for (let i = 0; i < rows; i++) {
                 tableHTML += '<tr>'
-                for (let j = 0; j < parseInt(cols); j++) {
+                for (let j = 0; j < cols; j++) {
                     tableHTML += '<td style="border: 1px solid #ccc; padding: 8px;">Cell</td>'
                 }
                 tableHTML += '</tr>'

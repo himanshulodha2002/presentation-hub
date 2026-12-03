@@ -20,10 +20,24 @@ import {
   LAYOUT_SYSTEM_MESSAGE,
 } from '@/lib/prompts'
 
-export const generateCreativePrompt = async (userPrompt: string) => {
-  const finalPrompt = generateOutlinePrompt(userPrompt)
+import { onAuthenticateUser } from './user'
 
+export const generateCreativePrompt = async (userPrompt: string) => {
   try {
+    const auth = await onAuthenticateUser()
+    if ((auth.status !== 200 && auth.status !== 201) || !auth.user) {
+      return { status: 403, error: 'User not authenticated' }
+    }
+
+    if (!userPrompt || typeof userPrompt !== 'string' || !userPrompt.trim()) {
+      return { status: 400, error: 'Prompt is required' }
+    }
+
+    if (userPrompt.length > 2000) {
+      return { status: 400, error: 'Prompt exceeds maximum allowed length' }
+    }
+
+    const finalPrompt = generateOutlinePrompt(userPrompt.trim())
     console.log(`🟢 Generating outline with ${getCurrentProvider()}...`)
     
     const completion = await generateAICompletion({
@@ -541,7 +555,7 @@ const replaceImagePlaceholders = async (layout: Slide) => {
   }
 }
 
-export const generateLayoutsJson = async (outlineArray: string[]) => {
+const generateLayoutsJson = async (outlineArray: string[]) => {
   const prompt = generateLayoutPrompt(outlineArray)
 
   //   `
@@ -707,8 +721,8 @@ export const generateLayouts = async (projectId: string, theme: string) => {
       }
     }
 
-    const project = await client.project.findUnique({
-      where: { id: projectId, isDeleted: false },
+    const project = await client.project.findFirst({
+      where: { id: projectId, userId: userExist.id, isDeleted: false },
     })
 
     if (!project) {
