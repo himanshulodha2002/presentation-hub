@@ -56,12 +56,17 @@ export const updateUserProfile = async (
             return { status: 403, error: "User not authenticated" };
         }
 
+        const trimmedName = typeof name === "string" ? name.trim() : "";
+        if (!trimmedName || trimmedName.length > 100) {
+            return { status: 400, error: "Invalid profile name" };
+        }
+
         const updatedUser = await client.user.update({
             where: {
                 clerkId: user.id,
             },
             data: {
-                name,
+                name: trimmedName,
             },
         });
 
@@ -85,12 +90,22 @@ export const updateUserAvatar = async (
             return { status: 403, error: "User not authenticated" };
         }
 
+        let parsedUrl: URL;
+        try {
+            parsedUrl = new URL(profileImage);
+        } catch {
+            return { status: 400, error: "Invalid avatar URL" };
+        }
+        if (parsedUrl.protocol !== "https:") {
+            return { status: 400, error: "Avatar URL must use HTTPS" };
+        }
+
         const updatedUser = await client.user.update({
             where: {
                 clerkId: user.id,
             },
             data: {
-                profileImage,
+                profileImage: parsedUrl.toString(),
             },
         });
 

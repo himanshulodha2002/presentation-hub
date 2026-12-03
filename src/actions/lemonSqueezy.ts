@@ -1,9 +1,21 @@
 "use server";
 
 import { lemonSqueezyClient } from "@/lib/axios";
+import { onAuthenticateUser } from "./user";
 
 export const buySubscription = async (buyUserId: string) => {
   try {
+    const checkUser = await onAuthenticateUser();
+    if ((checkUser.status !== 200 && checkUser.status !== 201) || !checkUser.user) {
+      return { status: 403, error: "User not authenticated", details: "User not authenticated" };
+    }
+
+    if (buyUserId && buyUserId !== checkUser.user.id) {
+      return { status: 403, error: "Forbidden", details: "Cannot purchase subscription for another user" };
+    }
+
+    const authenticatedUserId = checkUser.user.id;
+
     // Validate required environment variables
     if (!process.env.LEMON_SQUEEZY_API_KEY) {
       throw new Error("LEMON_SQUEEZY_API_KEY is missing");
@@ -32,7 +44,7 @@ export const buySubscription = async (buyUserId: string) => {
         attributes: {
           checkout_data: {
             custom: {
-              user_id: buyUserId,
+              user_id: authenticatedUserId,
             },
           },
           product_options: {

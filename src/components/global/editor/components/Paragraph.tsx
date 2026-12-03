@@ -1,3 +1,4 @@
+import { sanitizeSlideHtml } from "@/lib/sanitize";
 import { cn } from "@/lib/utils";
 import React, { useEffect, useRef } from "react";
 
@@ -15,11 +16,12 @@ const Paragraph = React.forwardRef<HTMLDivElement, ParagraphProps>(
         const divRef = useRef<HTMLDivElement>(null);
         const isUpdating = useRef(false);
 
-        // Sync value to content
+        // Sync sanitized value to content
         useEffect(() => {
             if (divRef.current && !isUpdating.current) {
-                if (divRef.current.innerHTML !== value) {
-                    divRef.current.innerHTML = value || "";
+                const safeValue = sanitizeSlideHtml(value || "");
+                if (divRef.current.innerHTML !== safeValue) {
+                    divRef.current.innerHTML = safeValue;
                 }
             }
         }, [value]);
@@ -27,7 +29,7 @@ const Paragraph = React.forwardRef<HTMLDivElement, ParagraphProps>(
         const handleInput = (e: React.FormEvent<HTMLDivElement>) => {
             if (onChange && !isUpdating.current) {
                 isUpdating.current = true;
-                const content = (e.target as HTMLDivElement).innerHTML;
+                const content = sanitizeSlideHtml((e.target as HTMLDivElement).innerHTML);
                 // Create synthetic event
                 const syntheticEvent = {
                     target: { value: content },

@@ -1,5 +1,6 @@
 import { getAllProjects, getRecentProjects } from "@/actions/project";
 import { onAuthenticateUser } from "@/actions/user";
+import { sanitizeUserForClient } from "@/lib/server-security";
 import AppSidebar from "@/components/global/app-sidebar";
 import NotFound from "@/components/global/not-found";
 import { ProjectsGridSkeleton } from "@/components/global/project-card/skeleton";
@@ -26,6 +27,7 @@ const RootPage = async () => {
     if (!checkUser.user) {
         redirect("/sign-in");
     }
+    const safeUser = sanitizeUserForClient(checkUser.user);
 
     // Fetch recent projects in parallel (non-blocking)
     const recentProjectsPromise = getRecentProjects();
@@ -34,12 +36,12 @@ const RootPage = async () => {
         <SidebarProvider>
             <Suspense fallback={<div className="w-64" />}>
                 <AppSidebar
-                    user={checkUser.user}
+                    user={safeUser}
                     recentProjects={(await recentProjectsPromise).data || []}
                 />
             </Suspense>
             <SidebarInset>
-                <UpperInfoBar user={checkUser.user} />
+                <UpperInfoBar user={safeUser} />
                 <div className="p-4">
                     <div className="w-full flex flex-col gap-6 relative md:p-0 p-4">
                         <div className="flex flex-col-reverse items-start w-full gap-6 sm:flex-row sm:justify-between sm:items-center">

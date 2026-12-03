@@ -1,4 +1,5 @@
 import { onAuthenticateUser } from "@/actions/user";
+import { sanitizeUserForClient } from "@/lib/server-security";
 import React from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ProfileSettings from "./_components/profile-settings";
@@ -33,7 +34,7 @@ const Page = async () => {
 
         {/* Profile Settings */}
         <TabsContent value="profile">
-          <ProfileSettings user={user} />
+          <ProfileSettings user={sanitizeUserForClient(user)} />
         </TabsContent>
 
         {/* Appearance Settings */}
